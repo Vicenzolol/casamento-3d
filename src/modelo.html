@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nosso deck em 3D</title>
+<meta name="description" content="Planejador 3D de um casamento num deck à beira do lago: layout das mesas, sol a cada hora e a cerimônia vista de qualquer cadeira.">
+<style>
+:root{--p:#fbf7efee;--t:#33291f;--s:#76685a;--l:#ded3c2;--a:#8a4b2a;--r:#b3261e;--ok:#4c6b3c}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#cfd8d6;color:var(--t);font:13px/1.35 "Segoe UI",system-ui,sans-serif}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+.pn{position:fixed;background:var(--p);border:1px solid var(--l);border-radius:10px;box-shadow:0 4px 18px #0002}
+button,input,select{font:inherit;color:inherit}button{background:#fff;border:1px solid var(--l);border-radius:7px;padding:5px 9px;cursor:pointer}
+button:hover{border-color:var(--a)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--a);outline-offset:1px}button.on{background:var(--a);border-color:var(--a);color:#fff}
+#topo{top:10px;left:222px;right:262px;display:flex;gap:6px;align-items:center;padding:6px 8px;flex-wrap:wrap}#topo .sp{flex:1}#topo select{padding:5px;border:1px solid var(--l);border-radius:7px;background:#fff;max-width:170px}
+#esq{top:10px;left:10px;width:204px;bottom:118px;overflow:auto;padding:10px}h2{font-size:12px;margin:12px 0 6px;color:var(--s);font-weight:600}h2:first-child{margin-top:0}
+#esq button{display:flex;gap:8px;width:100%;text-align:left;margin-bottom:4px;align-items:center}#esq i{font-style:normal;width:18px;text-align:center}
+#dir{top:10px;right:10px;width:244px;max-height:calc(100% - 136px);overflow:auto;padding:10px}
+.ln{display:flex;justify-content:space-between;gap:8px;padding:3px 0}.ln b{font-variant-numeric:tabular-nums}.ruim{color:var(--r)}.bom{color:var(--ok)}
+.gr{display:grid;grid-template-columns:1fr 1fr;gap:5px}.co{display:flex;gap:6px;margin:6px 0}.co button{width:27px;height:27px;border-radius:50%;padding:0}.co button.on{outline:2px solid var(--a);outline-offset:2px}
+#sol{left:10px;right:10px;bottom:10px;padding:9px 14px}#sol .l1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#hora{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;min-width:62px}#sol input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--a)}#sinfo{color:var(--s);margin-left:auto}
+#sol input[type=date],#conv{border:1px solid var(--l);border-radius:7px;padding:4px 6px;background:#fff}#conv{width:64px;text-align:right}
+.lb{position:fixed;transform:translate(-50%,-50%);background:#fffdf8;border:1px solid var(--l);border-radius:6px;padding:1px 6px;font-weight:600;pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}.lb.lugar{background:var(--a);border-color:var(--a);color:#fff;padding:2px 9px}.lb.ruim{border-color:var(--r)}
+#rosa{position:fixed;right:266px;bottom:124px;width:58px;height:58px;pointer-events:none}#aviso{position:fixed;left:50%;bottom:132px;transform:translateX(-50%);background:#33291fee;color:#fff;border-radius:8px;padding:7px 13px;opacity:0;transition:opacity .2s;pointer-events:none}#aviso.v{opacity:1}
+#carga{position:fixed;inset:0;display:grid;place-items:center;background:#e9e2d5;font-size:18px;z-index:9}label.ck{display:flex;gap:7px;align-items:center;padding:3px 0;cursor:pointer}.qt{display:flex;gap:4px;margin-left:auto}.dica{color:var(--s);margin:6px 0 0}
+.cheio{width:100%;margin-top:8px}#cer{top:10px;left:10px;width:236px;max-height:calc(100% - 128px);overflow:auto;padding:10px}#cer[hidden]{display:none}#cT{width:100%;margin:8px 0 2px;accent-color:var(--a)}#cEt button{display:block;width:100%;text-align:left;margin-top:2px;padding:2px 9px}#cInfo{margin-bottom:6px}
+#brilho{position:fixed;inset:0;pointer-events:none;opacity:0;mix-blend-mode:screen}#leg{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:#33291fd9;color:#fff;border-radius:20px;padding:6px 16px;font-size:15px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}#leg.v{opacity:1}
+.cer #esq,.cer #dir{display:none}.cer #topo{left:254px;right:10px}.cer #rosa{right:14px}
+.limpo #esq,.limpo #dir,.limpo #cer{display:none}.limpo #topo{left:10px;right:10px}.limpo #rosa{right:14px}@media(max-width:1000px){#esq{width:170px}#topo{left:188px}.cer #topo{left:254px}}
+#arr{top:10px;left:10px;width:392px;bottom:118px;display:flex;flex-direction:column}#arr[hidden]{display:none}#arrC{overflow:auto;overflow-anchor:none;padding:4px 12px 12px;flex:1}.abas{display:flex;gap:4px;padding:8px 10px;border-bottom:1px solid var(--l)}.abas #aFec{margin-left:auto}
+.arr #esq,.arr #dir{display:none}.arr #topo{left:412px;right:10px}.arr #rosa{right:14px}.arr.limpo #arr{display:none}.arr.limpo #topo{left:10px}
+#arr small{color:var(--s);font-size:12px;font-weight:400}#arr input:not([type=checkbox]):not([type=color]),#arr select{border:1px solid var(--l);border-radius:7px;padding:4px 6px;background:#fff;min-width:0}#arr .dica{margin:8px 0}
+.cartao{display:block;width:100%;text-align:left;margin-bottom:6px;padding:8px 10px}.cartao span{display:block;color:var(--s)}#arr .cartao.on{background:#fff;color:var(--t);outline:2px solid var(--a);outline-offset:-1px}.cartao:not(.on)>span:not(.bar){display:none}.cartao .bar{height:5px;border-radius:3px;background:#ebe2d3;margin:6px 0 3px;overflow:hidden}.cartao .bar i{display:block;height:100%;background:var(--ok)}
+.nota{background:#fff3dc;border:1px solid #ecd3a0;border-radius:7px;padding:6px 9px;margin:6px 0}.falta{margin:0;padding-left:18px}.falta li{padding:1px 0}summary{cursor:pointer;padding:6px 0;font-weight:600}
+.it{display:grid;grid-template-columns:18px 1fr 54px 60px 42px;gap:7px;align-items:center;padding:5px 0;border-bottom:1px solid #eee5d6}.it>b{text-align:right;font-variant-numeric:tabular-nums}.it small{display:block}.it>input[type=number]{width:60px;text-align:right}.it .nm input{width:52px;padding:1px 4px!important}.it.ok .nm{color:var(--s)}.it.cab{color:var(--s);font-size:12px;border:0;padding:8px 0 0}.it.cab span:nth-child(n+3){text-align:right}
+#arr .tira{border:0;background:none;padding:2px 5px;color:var(--s)}#arr .tira:hover{color:var(--r)}#arr form{border-top:1px solid var(--l);margin-top:14px;display:grid;gap:6px}#arr form>input,#arr form>select{width:100%}.tres{display:flex;gap:6px;align-items:end}.tres>*{flex:1;min-width:0}.tres label{font-size:12px;color:var(--s)}.tres label input{width:100%;display:block;height:29px}
+.prod{display:flex;gap:9px;align-items:center;padding:7px 0;border-bottom:1px solid #eee5d6}.prod>div{flex:1;min-width:0;overflow-wrap:anywhere}.prod small{display:block}.prod img,.prod .amo{width:46px;height:46px;border-radius:7px;object-fit:cover;flex:none;border:1px solid var(--l)}.prod label input{width:62px;text-align:right}.prod label small{text-align:right}.prod a{color:var(--a);font-weight:600}
+.foco .pn,.foco #rot,.foco #lug,.foco #rosa,.foco #aviso,.foco #leg{display:none!important}
+#bVolta{display:none;position:fixed;top:10px;right:10px;z-index:8;opacity:.6;box-shadow:0 2px 8px #0003}.foco #bVolta{display:block}#bVolta:hover,#bVolta:focus-visible{opacity:1}
+#saida{position:fixed;left:50%;top:54px;transform:translateX(-50%);background:#33291fd9;color:#fff;border-radius:20px;padding:7px 16px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap;z-index:8}#saida.v{opacity:1}
+</style></head><body>
+<canvas id="c" tabindex="0" aria-label="Deck em 3D"></canvas>
+<div id="carga">Preparando o deck…</div>
+<div class="pn" id="esq"></div>
+<div class="pn" id="topo">
+ <select id="lay" aria-label="Layout"></select><button id="bNovo" title="Novo layout vazio">Novo</button><button id="bCop" title="Copiar este layout">Copiar</button><button id="bRen">Renomear</button><button id="bApg">Excluir</button>
+ <span class="sp"></span><button id="bPn" title="Tecla H">Esconder painéis</button><button id="bRefFoto" title="Mesmo ângulo da foto de referência">Vista da foto</button><button data-v="orb">Girar</button><button data-v="top">De cima</button><button data-v="pes">Andar</button><button id="bSent" title="Ver em primeira pessoa de qualquer cadeira">Sentar</button><button id="bArr" title="Arrumações, checklist e compras">🧾 Arrumação</button><button id="bCer" title="Simular a cerimônia">💍 Cerimônia</button>
+</div>
+<div class="pn" id="dir">
+ <h2>Este layout</h2><div id="resumo"></div>
+ <div class="ln"><label for="conv">Convidados</label><span class="qt"><button data-q="60">60</button><button data-q="75">75</button></span><input id="conv" type="number" min="0" max="500" placeholder="?"></div>
+ <div id="sel"></div>
+ <h2>Mostrar</h2>
+ <div class="ln"><label for="telh">Telhado</label><select id="telh"><option value="auto">Automático</option><option value="sim">Sempre</option><option value="nao">Esconder</option></select></div>
+ <label class="ck"><input type="checkbox" id="kVaral">Varal de luzes</label><label class="ck"><input type="checkbox" id="kGc" checked>Guarda-corpo na entrada</label><label class="ck"><input type="checkbox" id="kNomes" checked>Nomes: cozinha e entrada</label><label class="ck"><input type="checkbox" id="kIma" checked>Encaixe de 5 cm</label><label class="ck"><input type="checkbox" id="kLeve">Modo leve (PC lento)</label>
+ <h2>Ferramentas</h2>
+ <div class="gr"><button id="bMed">Medir</button><button id="bFoto">Baixar foto</button><button id="bDes" title="Ctrl+Z">Desfazer</button><button id="bRef" title="Ctrl+Y">Refazer</button><button id="bExp">Exportar</button><button id="bImp">Importar</button></div><input type="file" id="arq" accept=".json" hidden>
+</div>
+<svg id="rosa" viewBox="-30 -30 60 60" aria-label="Bússola"><circle r="28" fill="#fbf7efee" stroke="#ded3c2"/><g id="agulha"><path d="M0-19 5 0H-5Z" fill="#b3261e"/><path d="M0 19 5 0H-5Z" fill="#a59a8c"/><text y="-20" font-size="9" text-anchor="middle" font-weight="700" fill="#33291f">N</text></g></svg>
+<div id="rot"></div><div id="lug"></div><div id="aviso" role="status"></div>
+<div class="pn" id="cer" hidden>
+ <h2>Sua cadeira</h2><div id="cInfo"></div>
+ <div class="gr"><button id="cAnt" title="Seta para a esquerda">◀ Anterior</button><button id="cPro" title="Seta para a direita">Próxima ▶</button><button id="cEsc">Escolher</button><button id="cLev" title="Tecla E">Levantar</button></div>
+ <h2>Cerimônia</h2>
+ <div class="gr"><button id="cPlay" title="Barra de espaço">▶ Começar</button><button id="cSeg" title="A visão acompanha quem está entrando">Acompanhar</button></div>
+ <input type="range" id="cT" min="0" max="1" step="0.001" value="0" aria-label="Momento da cerimônia">
+ <div class="ln"><span id="cRel"></span><span class="qt"><button data-x="1">1×</button><button data-x="2">2×</button><button data-x="4">4×</button></span></div>
+ <div id="cEt"></div><p class="dica" id="cVao"></p>
+ <h2>Opções</h2>
+ <label class="ck"><input type="checkbox" id="oConv">Mostrar convidados</label><label class="ck"><input type="checkbox" id="oPe">Todos de pé na entrada da noiva</label><label class="ck" title="Os poucos minutos da simulação valem uma cerimônia de 40 minutos"><input type="checkbox" id="oSol">Sol anda junto (40 min)</label>
+ <button id="cFec" class="cheio">Voltar à montagem</button>
+</div>
+<div class="pn" id="arr" hidden>
+ <div class="abas" role="tablist"><button role="tab" data-aba="arr">Arrumações</button><button role="tab" data-aba="lista">Checklist</button><button role="tab" data-aba="temos">O que temos</button><button id="aFec" title="Voltar à montagem" aria-label="Fechar">✕</button></div>
+ <div id="arrC"></div>
+</div>
+<button id="bVolta" title="Esc ou F">✕ Mostrar interface</button><div id="saida" role="status"></div><div id="brilho"></div><div id="leg" role="status"></div>
+<div class="pn" id="sol">
+ <div class="l1"><span id="hora"></span><button id="bPlay">▶ Passar o dia</button><button data-h="15">15h</button><button data-h="16.5">16h30</button><button data-h="17.5">17h30</button><button data-h="por">Pôr do sol</button><button data-h="19.5">Noite</button><input type="date" id="data" aria-label="Data"><span id="sinfo"></span><button id="bFoco" title="Só a cena 3D (tecla F)">⛶ Foco</button></div>
+ <input type="range" id="t" min="5" max="21" step="0.0166667" aria-label="Horário">
+</div>
+<script>/*__JS__*/</script></body></html>

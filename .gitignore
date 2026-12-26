@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.vercel/
+.env*
+
+# Só no computador: dados pessoais, fotos do local e a versão montada com eles
+pessoal/
+midia/
+deck-3d.html
+ANOTACOES.md
+*.xlsx
