@@ -4,6 +4,8 @@ Vamos casar num deck de madeira à beira de um lago, e as perguntas começaram c
 
 Dava para responder no papel. Preferimos montar o deck inteiro em 3D.
 
+**[Abrir o deck no navegador](https://casamento-3d.vercel.app/)**
+
 ![O deck montado para 60 convidados](docs/imagens/montagem.jpg)
 
 ## O que dá para fazer
