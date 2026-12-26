@@ -58,7 +58,7 @@ export const TIPOS = {
   juta: { nome: 'Tapete de juta', ic: '▭', w: 1.9, d: 1.25, cor: 'madeira', plano: 1, faz: (c, sp) => [peca('juta', () => [cx(1.9, .012, 1.25, 0, .008, 0)], mat(sp.cor || (c === 'madeira' ? '#b99a6b' : CORES[c]), 1))] },
   florteto: { nome: 'Flores suspensas', ic: '❀', w: 2, d: .5, cor: 'azul', plano: 1, alto: 1, faz: (c, sp) => { if (!sp.arr) return []; const e = enfeite(chave('teto', sp), () => D.suspenso(sp)); e.forEach(o => o.position.y = 2.42); return e; } },
   tapete: { nome: 'Tapete / passarela', ic: '▮', w: 1, d: 4, cor: 'offwhite', plano: 1, faz: (c, sp) => [peca('tapete', () => [cx(1, .012, 4, 0, .008, 0)], mat(sp.cor || CORES[c], 1))] },
-  bolo: { nome: 'Mesa do bolo', ic: '🎂', w: 1.49, d: .41, cor: 'offwhite', faz: (c, sp) => sp.aparador ? enfeite(chave('bolo', sp), () => D.mesaBolo(sp)) : [] },
+  bolo: { nome: 'Mesa do bolo', ic: '🎂', w: 1.49, d: .41, alt: .83, cor: 'offwhite', faz: (c, sp) => sp.aparador ? enfeite(chave('bolo', sp), () => D.mesaBolo(sp)) : [] },
   estante: { nome: 'Estante das lembrancinhas', ic: '🎁', w: .65, d: .3, cor: 'madeira', faz: (c, sp) => {
     const Y = [.31, .6, .91, 1.2], n = sp.potes || 0, potes = Y.slice(0, 3).reverse().flatMap(y => [.06, -.06].flatMap(z => [-2, -1, 0, 1, 2].map(i => [i * .115, y + .02, z]))).slice(0, n);
     // chaveiros: coração de crochê deitado, com a argola em cima e a tag de 2 cm presa nela; 5 filas de 10 na prateleira de cima
@@ -77,7 +77,7 @@ export const TIPOS = {
       ...lote('est-arg', sp.arg || 0, () => chave(sp.arg).map(p => deita(new THREE.TorusGeometry(.008, .0011, 6, 18).translate(0, .024, .0105), p)), mat('#d2a94e', .3))];
   } },
   buffet: { nome: 'Buffet 1,80', ic: '🍽', w: 1.8, d: .7, cor: 'offwhite', faz: (c, sp) => [peca('buf', () => [cx(1.8, .04, .7, 0, .76, 0), ...pernas(1.74, .64, .75, .06)], mat(CORES.madeira)), ...panoBuffet(1.8, .7, c, sp), ...rechauds('rech', [-.6, 0, .6], sp)] },
-  buffetg: { nome: 'Buffet de massas 3,60', ic: '🍝', w: 3.6, d: .8, cor: 'branca', faz: (c, sp) => [peca('bufgm', () => [cx(3.6, .04, .8, 0, .76, 0), ...pernas(3.54, .74, .75, .06)], mat(CORES.madeira)), ...panoBuffet(3.6, .8, c, sp), ...rechauds('bufgr', [-.9, -.3, .3, .9, 1.45], sp), peca('bufgp', () => [-.15, .15].map(z => cl(.13, .1, .2, -1.5, .89, z, 24)), mat('#fbfaf6', .35))] },
+  buffetg: { nome: 'Buffet de massas 3,60', ic: '🍝', w: 3.6, d: .8, alt: .78, cor: 'branca', faz: (c, sp) => [peca('bufgm', () => [cx(3.6, .04, .8, 0, .76, 0), ...pernas(3.54, .74, .75, .06)], mat(CORES.madeira)), ...panoBuffet(3.6, .8, c, sp), ...rechauds('bufgr', [-.9, -.3, .3, .9, 1.45], sp), peca('bufgp', () => [-.15, .15].map(z => cl(.13, .1, .2, -1.5, .89, z, 24)), mat('#fbfaf6', .35))] },
   passarela: { nome: 'Caminho da noiva', ic: '▮', w: 1, d: 10.8, cor: 'offwhite', plano: 1, oculto: 1, faz: (c, sp) => [peca('passarela', () => [cx(1, .012, 10.8, 0, .008, 0)], mat(sp.cor || CORES[c], 1))] },
   passarelag: { nome: 'Caminho da noiva', ic: '▮', w: 1, d: 11.7, cor: 'offwhite', plano: 1, oculto: 1, faz: (c, sp) => [peca('passarelag', () => [cx(1, .012, 11.7, 0, .008, 0)], mat(sp.cor || CORES[c], 1))] },
   som: { nome: 'Caixa de som', ic: '🔊', w: .7, d: .7, cor: 'preta', faz: () => [peca('som', () => [cl(.02, .02, 1.3, 0, .75, 0, 8), cx(.42, .68, .36, 0, 1.6, 0), ...[0, 2.09, 4.19].map(a => new THREE.CylinderGeometry(.013, .013, .72, 6).rotateX(.62).translate(0, .28, .2).rotateY(a))], mat('#1a1a1b', .8))] },

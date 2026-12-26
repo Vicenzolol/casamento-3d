@@ -21,6 +21,7 @@ export const PAPEIS = {
   espuma: { n: 'Haste de espuma para prender as flores', cat: F, un: 'm', det: 'na carreira do teto' }, rolinho: { n: 'Espuma floral em rolinho', cat: F, un: 'peças', det: 'no teto e nos vasos ao lado do bolo' },
   castical: { n: 'Castiçais', cat: V }, vela: { n: 'Velas', cat: V }, varal: { n: 'Varal de luzes', cat: V, un: 'm', det: 'com 1 lâmpada por metro' }, suporte: { n: 'Suportes para arranjo suspenso', cat: V, det: '2 m cada, com corda' },
   hortensia: { n: 'Hortênsias azuis', cat: F, un: 'hastes' }, rosa: { n: 'Rosas amarelas', cat: F, un: 'hastes' }, rosab: { n: 'Rosas champanhe', cat: F, un: 'hastes' },
+  peonia: { n: 'Peônias nas mesas', cat: F, det: 'cabeças soltas em cima das mesas dos convidados' },
   folhagem: { n: 'Folhagem', cat: F, un: 'ramos' }, glicinia: { n: 'Glicínias pendentes', cat: F, det: 'guirlandas de 1,20 m, com 5 cachos cada' }, guirlanda: { n: 'Guirlanda de folhas', cat: F, un: 'm' },
   tapete: { n: 'Tapete de juta do altar', cat: C, det: '1,90 × 1,25 m' }, versiculo: { n: 'Painel de tecido com o versículo', cat: C, det: '60 × 120 cm' },
   outro: { n: 'Outros itens (sem lugar no desenho)', cat: C },
@@ -148,6 +149,10 @@ export function montar(itens, receita, produtos, op = {}) {
   if (R.frases) { // um coração com frase por mesa, desviando dos vidrinhos
     const l = mesas.flatMap(m => Array.from({ length: m.n }, (_, i) => { let x = (i + .5) * .7 - m.w / 2; if (pos.mini.some(p => p.m === m && Math.abs(p.x - x) < .13)) x += x > 0 ? -.17 : .17; return { m, x: +x.toFixed(3) }; }));
     const u = reparte('portacartao', l.length, 1), c = reparte('cartao', l.length); l.forEach(({ m, x }, i) => { if (u[i]) (m.sp.cart ||= []).push({ x, i: i % 4, u: u[i], c: c[i] || { f: 1 } }); });
+  }
+  { // peônias: uma por lugar de 70 cm, ao lado da passadeira, alternando o lado; só as que existem
+    const l = mesas.flatMap(m => Array.from({ length: m.n }, (_, i) => ({ m, x: +((i + .5) * .7 - m.w / 2).toFixed(3) }))), n = Math.min(l.length, Math.floor(tem('peonia'))), u = reparte('peonia', n);
+    u.forEach((p, k) => { const { m, x } = l[Math.floor((k + .5) * l.length / n)]; (m.sp.peo ||= []).push({ ...p, p: 'peonia', x, z: k % 2 ? .23 : -.23 }); });
   }
   for (const t of ['flor', 'mini']) pos[t].forEach(({ m, x }) => m.sp.centro.push({ t, x, arr: arranjo(t, t === 'flor' ? 'vaso' : 'vasinho', 1) }));
   { const n = pos.velas.length * 2, v = reparte('vela', n, 1), c = reparte('castical', n, 1); pos.velas.forEach(({ m, x }, i) => m.sp.centro.push({ t: 'velas', x, v: [0, 1].map(k => ({ v: v[i * 2 + k], c: c[i * 2 + k] })) })); }

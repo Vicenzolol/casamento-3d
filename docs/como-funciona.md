@@ -10,6 +10,7 @@ A cena usa metros. O centro do deck é a origem: `x` cresce para o leste, `z` pa
 | `geometria.js` | medidas do deck, posição do sol, testes de colisão |
 | `cenario.js` | deck, telhado, lago, vegetação, cozinha |
 | `moveis.js` | móveis em tamanho real e os layouts prontos |
+| `medidas.js` | fita métrica e tamanho das peças |
 | `decoracao.js` | flores, toalhas, louça, bolo, lanternas |
 | `arrumacao.js` | as decorações e a conta do que cada uma consome |
 | `compras.js` | o que já foi comprado, com medida e cor |

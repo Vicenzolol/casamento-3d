@@ -6,6 +6,7 @@ import { TIPOS, CONJ, CORES, criar, conjunto, avulso, novoId, pe, problemas, obs
 import { montar, RECEITAS, CENTROS, PAPEIS, CATS, EXTRAS, REGRAS, linhaExtra, unidade, num } from './arrumacao.js';
 import { COMPRAS } from './compras.js';
 import { PARTICULAR } from './particular.js';
+import { tamanho, prende, solto, vaoLivre, encosta, desenhoFita, desenhoPontas } from './medidas.js';
 import { montarImagem } from './imagem.js';
 import { montarCerimonia, assentos, OLHOS, VAO_TRES } from './cerimonia.js';
 
@@ -62,8 +63,8 @@ const receita = (id = E.arr) => { const b = RECEITAS.find(r => r.id === id) || R
 // compras.js + o que foi mudado na página. Se a quantidade mudar no arquivo, a do arquivo volta a valer
 const produtos = () => { const l = [...COMPRAS.map(p => { const q = E.qtd[p.id]; return q && q.base === p.qtd ? { ...p, qtd: q.v } : p; }), ...E.compras]; for (const [papel, q] of Object.entries(E.tem)) if (!l.some(p => p.papel === papel)) l.push({ id: 'm-' + papel, papel, nome: '', qtd: q, manual: 1 }); return l; };
 const lay = () => E.layouts[E.atual]; const OP = E.cer = { conv: true, pe: true, sol: true, ...E.cer };
-let sel = new Set(), prob = { bate: new Set(), fora: new Set() }, volta = [], frente = [], malhas = new Map(), modo = 'orb', medindo = null, sujo = true, refazCer = true, cerAberta = false, assento = null, escolhendo = false;
-const grupoItens = new THREE.Group(), marcas = new THREE.Group(); cena.add(grupoItens, marcas);
+let sel = new Set(), prob = { bate: new Set(), fora: new Set() }, volta = [], frente = [], malhas = new Map(), modo = 'orb', medindo = false, sujo = true, refazCer = true, cerAberta = false, assento = null, escolhendo = false;
+const grupoItens = new THREE.Group(), marcas = new THREE.Group(), grupoFita = new THREE.Group(); cena.add(grupoItens, marcas, grupoFita);
 const salvar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(E)); } catch { avisa('Não consegui salvar neste navegador. Use Exportar.'); } };
 const foto = () => JSON.stringify(lay().itens);
 const antes = (f = foto()) => { volta.push(f); if (volta.length > 80) volta.shift(); frente = []; };
@@ -84,7 +85,7 @@ const centro = its => ({ x: its.reduce((s, i) => s + i.x, 0) / its.length, z: it
 const mSel = new THREE.LineBasicMaterial({ color: '#2f7d32', depthTest: false }), mErr = new THREE.LineBasicMaterial({ color: '#e02a1f', depthTest: false }), mMed = new THREE.LineBasicMaterial({ color: '#1b4f8f', depthTest: false });
 let rotulos = [];
 const linha = (pts, m, fecha) => { const l = new (fecha ? THREE.LineLoop : THREE.Line)(new THREE.BufferGeometry().setFromPoints(pts.map(p => V(p.x, p.y ?? .03, p.z))), m); l.renderOrder = 5; marcas.add(l); };
-function rotulo(a, b, txt, ruim) { const d = document.createElement('div'); d.className = 'lb' + (ruim ? ' ruim' : ''); d.textContent = txt; $('rot').append(d); rotulos.push({ d, p: V((a.x + b.x) / 2, .05, (a.z + b.z) / 2) }); }
+function rotulo(a, b, txt, cl = '', onde = rotulos) { const d = document.createElement('div'); d.className = 'lb ' + cl; d.textContent = txt; $('rot').append(d); onde.push({ d, larg: cl === 'cota' ? txt.length * 7 + 12 : 0, p: V((a.x + b.x) / 2, ((a.y ?? .05) + (b.y ?? .05)) / 2, (a.z + b.z) / 2) }); }
 const mt = d => d.toFixed(2).replace('.', ',') + ' m';
 function desenhaMarcas() {
   marcas.children.forEach(l => l.geometry.dispose()); marcas.clear(); rotulos = []; $('rot').textContent = '';
@@ -93,10 +94,49 @@ function desenhaMarcas() {
   if (S.length && S.length <= 12) { // distância até os vizinhos mais próximos
     const alvo = new Map(); lay().itens.forEach(i => { if (!sel.has(i.id) && !TIPOS[i.k].plano) (alvo.get(i.g) || alvo.set(i.g, []).get(i.g)).push(pe(i)); }); obstaculos.forEach((o, k) => alvo.set('o' + k, [o]));
     const ds = []; for (const polys of alvo.values()) { let m = { d: 9 }; for (const s of S) for (const q of polys) { const d = distancia(pe(s), q); if (d.d < m.d) m = d; } if (m.d > .02 && m.d < 2.5) ds.push(m); }
-    ds.sort((a, b) => a.d - b.d).slice(0, 4).forEach(d => { linha([d.a, d.b], d.d < .6 ? mErr : mMed); rotulo(d.a, d.b, mt(d.d), d.d < .6); });
+    ds.sort((a, b) => a.d - b.d).slice(0, 4).forEach(d => { linha([d.a, d.b], d.d < .6 ? mErr : mMed); rotulo(d.a, d.b, mt(d.d), d.d < .6 ? 'ruim' : ''); });
   }
-  if (medindo?.a && medindo.b) { linha([medindo.a, medindo.b], mMed); rotulo(medindo.a, medindo.b, mt(Math.hypot(medindo.a.x - medindo.b.x, medindo.a.z - medindo.b.z))); }
+  if (!arr?.moveu) desenhaCotas(); desenhaFita();
 }
+
+/* ---------- dimensões das peças e fita métrica ---------- */
+const mCota = new THREE.LineBasicMaterial({ color: '#8a4b2a', depthTest: false });
+const medidas = t => [t.w, t.d, ...(t.rente || t.y0 ? [] : [t.y1])].map(n => num2(n)).join(' × ') + ' m', num2 = n => n.toFixed(2).replace('.', ',');
+function desenhaCotas() {
+  const s = selecionados();
+  if (s.length) { // largura, profundidade e altura do que está selecionado, do lado de quem olha
+    const t = tamanho(s, malhas), top = modo === 'top', y = top || t.rente ? .04 : t.y1, f = .1, c = t.centro(0), o = ativa().position, lado = (a, b) => { const p = t.ponto(a, b, 0); return (p.x - c.x) * (o.x - c.x) + (p.z - c.z) * (o.z - c.z); }, mu = (t.u0 + t.u1) / 2, mv = (t.v0 + t.v1) / 2;
+    const frente = top || lado(mu, t.v1) >= lado(mu, t.v0), dir1 = top || lado(t.u1, mv) >= lado(t.u0, mv), v = frente ? t.v1 + f : t.v0 - f, u = dir1 ? t.u1 + f : t.u0 - f, P = t.ponto, k = .05;
+    const cota = (a, b, p, q, n) => { linha([a, b], mCota); linha(p, mCota); linha(q, mCota); rotulo(a, b, mt(n), 'cota'); };
+    cota(P(t.u0, v, y), P(t.u1, v, y), [P(t.u0, v - k, y), P(t.u0, v + k, y)], [P(t.u1, v - k, y), P(t.u1, v + k, y)], t.w);
+    cota(P(u, t.v0, y), P(u, t.v1, y), [P(u - k, t.v0, y), P(u + k, t.v0, y)], [P(u - k, t.v1, y), P(u + k, t.v1, y)], t.d);
+    if (!top && !t.rente) { const h = dir1 ? t.u0 - f : t.u1 + f, y0 = t.y0 ? 0 : t.y0, y1 = t.y0 || t.y1; cota(P(h, v, y0), P(h, v, y1), [P(h - k, v, y0), P(h + k, v, y0)], [P(h - k, v, y1), P(h + k, v, y1)], y1); }
+  }
+  if (!E.dim) return; const gs = new Map(); let cadeira = false; // um rótulo por conjunto, com o tamanho das mesas; cadeira solta aparece uma vez só
+  for (const i of lay().itens) if (!sel.has(i.id) && malhas.get(i.id)?.children.length > 1) (gs.get(i.g) || gs.set(i.g, []).get(i.g)).push(i);
+  for (const g of gs.values()) { const m = g.filter(i => !TIPOS[i.k].lugar || i.k === 'sofa'); if (!m.length) { if (cadeira) continue; cadeira = true; } const t = tamanho(m.length ? m : [g[0]], malhas), p = t.centro(modo === 'top' ? 0 : t.y1 + .06); rotulo(p, p, medidas(t), 'cota'); }
+}
+let fitas = [], ponta = null, mirando = null, passou = null, rotFita = [];
+const fixosFita = () => [...C.firmes, ...(C.gcSaida.visible ? [C.gcSaida] : []), ...(telhadoVisivel ? [C.cobertura] : [])];
+function ondeEncosta(e) {
+  mira(e); const c = ativa(), tela = p => { const q = p.clone().project(c); return [(q.x + 1) / 2 * innerWidth, (1 - q.y) / 2 * innerHeight]; };
+  return encosta({ rc, itens: lay().itens, malhas, fixos: fixosFita(), deCima: modo === 'top', tela, folga: e.pointerType === 'mouse' ? 12 : 22 });
+}
+function desenhaFita() {
+  grupoFita.children.forEach(o => o.geometry.dispose()); grupoFita.clear(); rotFita.forEach(r => r.d.remove()); rotFita = []; const its = lay().itens, pts = []; let ult = null;
+  const estica = (a, b) => { const p = solto(a, its), q = solto(b, its); if (!p || !q) return; grupoFita.add(desenhoFita(p, q)); pts.push(p, q); rotulo(p, q, mt(p.distanceTo(q)), 'fita', rotFita); ult = { a, b, p, q }; };
+  fitas.forEach(f => estica(f.a, f.b)); const m = medindo && mirando; if (ponta && m) estica(ponta, prende(m.p, m.item)); else { const p = ponta && solto(ponta, its); if (p) pts.push(p); if (m) pts.push(m.p); }
+  if (pts.length) grupoFita.add(desenhoPontas(pts)); sujo = true;
+  $('fita').hidden = !medindo && !fitas.length; $('bMed').classList.toggle('on', medindo); $('fMed').textContent = medindo ? 'Parar' : 'Medir mais'; $('fVol').disabled = !fitas.length && !ponta;
+  let t = medindo ? ponta ? 'Agora toque no segundo ponto.' : fitas.length ? 'Toque em outro ponto para medir de novo.' : 'Toque no primeiro ponto: piso, mesa, cadeira, poste…' : 'As medidas acompanham as peças quando você as move.', r = '';
+  if (ult) { const { a, b, p, q } = ult, dy = Math.abs(p.y - q.y), v = vaoLivre(a, b, its); r = `<b>${mt(p.distanceTo(q))}</b>` + (dy > .01 ? `<span>na horizontal ${mt(Math.hypot(p.x - q.x, p.z - q.z))}</span><span>na altura ${mt(dy)}</span>` : '') + (v !== null ? `<span>vão livre entre as duas ${mt(v)}</span>` : ''); }
+  $('fTxt').textContent = t; $('fRes').innerHTML = r;
+}
+function mede(v) { if (v && escolhendo) escolhe(false); medindo = v; ponta = mirando = passou = null; canvas.style.cursor = v ? 'crosshair' : ''; if (v && sel.size) { sel.clear(); mudou(false); } else desenhaFita(); }
+function marca(e) { const m = ondeEncosta(e); if (!m) return avisa('Não há onde encostar a fita nesse ponto.'); const x = prende(m.p, m.item); mirando = null; if (ponta) { const p = solto(ponta, lay().itens); if (p && p.distanceTo(m.p) < .005) return; if (p) fitas.push({ a: ponta, b: x }); ponta = p ? null : x; } else ponta = x; desenhaFita(); }
+const voltaFita = () => { if (ponta) ponta = null; else fitas.pop(); desenhaFita(); };
+$('bMed').onclick = e => { e.currentTarget.blur(); mede(!medindo); }; $('fMed').onclick = e => { e.currentTarget.blur(); mede(!medindo); };
+$('fVol').onclick = voltaFita; $('fLim').onclick = () => { fitas = []; mede(false); };
 
 /* ---------- sol ---------- */
 const raio = new THREE.Ray(), alvo3 = V(0, 0, 0); let S = { alt: 40, az: 270 }, NP = { nasce: 5.6, poe: 18.2 }; const dSol = V(0, 1, 0);
@@ -141,7 +181,9 @@ function painel() {
   if (cerAberta) painelCadeira();
   const s = selecionados(), el = $('sel'); if (!s.length) { el.innerHTML = '<p class="dica">Clique em uma peça para mover, girar ou mudar a cor. Shift+clique soma peças; Alt+clique pega só uma do conjunto.</p>'; return; }
   const um = s.length === 1, varios = new Set(s.map(i => i.g)).size > 1;
-  el.innerHTML = `<h2>${um ? TIPOS[s[0].k].nome : s.length + ' peças selecionadas'}</h2><div class="gr"><button data-a="e">↺ Girar</button><button data-a="d">Girar ↻</button><button data-a="dup">Duplicar</button><button data-a="del">Apagar</button>${s.length > 1 ? `<button data-a="${varios ? 'jun' : 'sep'}">${varios ? 'Agrupar' : 'Separar'}</button>` : ''}</div><div class="co">${Object.entries(CORES).map(([k, c]) => `<button data-c="${k}" class="${s.every(i => i.c === k) ? 'on' : ''}" style="background:${c}" title="${k === 'offwhite' ? 'off-white' : k}" aria-label="Cor ${k}"></button>`).join('')}</div>` + (ultimaCad && sel.has(ultimaCad) ? '<button data-a="ver" class="cheio">👁 Sentar nesta cadeira</button>' : '');
+  const t = tamanho(s, malhas), tipos = um ? [] : [...new Map(s.map(i => [i.k, i])).values()];
+  const dim = LN('Largura', mt(t.w)) + LN('Profundidade', mt(t.d)) + (t.y0 ? LN('Altura do piso', mt(t.y0)) : t.rente ? '' : LN('Altura', mt(t.y1))) + (tipos.length > 1 ? tipos.map(i => LN(TIPOS[i.k].nome, medidas(tamanho([i], malhas)), 'sub')).join('') : '');
+  el.innerHTML = `<h2>${um ? TIPOS[s[0].k].nome : s.length + ' peças selecionadas'}</h2>${dim}<div class="gr"><button data-a="e">↺ Girar</button><button data-a="d">Girar ↻</button><button data-a="dup">Duplicar</button><button data-a="del">Apagar</button>${s.length > 1 ? `<button data-a="${varios ? 'jun' : 'sep'}">${varios ? 'Agrupar' : 'Separar'}</button>` : ''}</div><div class="co">${Object.entries(CORES).map(([k, c]) => `<button data-c="${k}" class="${s.every(i => i.c === k) ? 'on' : ''}" style="background:${c}" title="${k === 'offwhite' ? 'off-white' : k}" aria-label="Cor ${k}"></button>`).join('')}</div>` + (ultimaCad && sel.has(ultimaCad) ? '<button data-a="ver" class="cheio">👁 Sentar nesta cadeira</button>' : '');
 }
 $('sel').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.c) { antes(); const s = selecionados(), so = s.some(i => TIPOS[i.k].mesas) && s.some(i => i.k === 'cadeira'); s.forEach(i => { if (!so || TIPOS[i.k].mesas) i.c = b.dataset.c; }); if (so) avisa('Cor aplicada às mesas. Para as cadeiras, use Alt+clique.'); refaz(); } else acao(b.dataset.a); };
 function acao(a) {
@@ -165,7 +207,7 @@ function poe(novos) { // acha um lugar livre perto do centro da vista
 /* ---------- layouts ---------- */
 function listaLay() { $('lay').innerHTML = ''; E.layouts.forEach((l, i) => $('lay').add(new Option(l.nome, i, false, i === E.atual))); }
 const marcaQt = () => { $('conv').value = E.convidados; document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', +b.dataset.q === lay().para)); };
-function troca(i) { E.atual = i; if (lay().para) E.convidados = lay().para; marcaQt(); sel.clear(); volta = []; frente = []; listaLay(); refaz(); }
+function troca(i) { E.atual = i; if (lay().para) E.convidados = lay().para; marcaQt(); sel.clear(); fitas = []; ponta = mirando = null; volta = []; frente = []; listaLay(); refaz(); }
 $('lay').onchange = e => { troca(+e.target.value); e.target.blur(); };
 $('bNovo').onclick = () => { const n = prompt('Nome do novo layout:', 'Layout ' + (E.layouts.length + 1)); if (n) { E.layouts.push({ nome: n, itens: [] }); troca(E.layouts.length - 1); } };
 $('bCop').onclick = () => { E.layouts.push({ nome: lay().nome + ' (cópia)', itens: JSON.parse(foto()) }); troca(E.layouts.length - 1); avisa('Layout copiado'); };
@@ -187,7 +229,7 @@ $('arq').onchange = async e => {
 
 /* ---------- câmeras ---------- */
 const cam = new THREE.PerspectiveCamera(48, 1, .08, 900), camT = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 120);
-cam.position.set(9.5, 5.6, 12.5); camT.position.set(0, 60, 0);
+cam.layers.enable(1); camT.layers.enable(1); cam.position.set(9.5, 5.6, 12.5); camT.position.set(0, 60, 0);
 const oP = new OrbitControls(cam, canvas), oT = new OrbitControls(camT, canvas);
 oP.target.set(0, .7, 0); oP.maxPolarAngle = 1.545; oP.minDistance = 1.5; oP.maxDistance = 45; oP.enableDamping = oT.enableDamping = true; oP.dampingFactor = oT.dampingFactor = .12;
 oT.enableRotate = false; oT.mouseButtons.LEFT = THREE.MOUSE.PAN; oT.touches.ONE = THREE.TOUCH.PAN; oT.minZoom = .5; oT.maxZoom = 6; oT.target.set(.6, 0, -3.4); camT.position.set(.6, 60, -3.4); oT.update();
@@ -199,15 +241,16 @@ function vista(m) {
   if (prim() && !prim(m)) cam.position.copy(orbSalva || V(9.5, 5.6, 12.5));
   modo = m; oP.enabled = m === 'orb'; oT.enabled = m === 'top'; cam.fov = prim(m) ? 66 : 48; if (m !== 'sent') assento = null; if (prim(m) && sel.size) { sel.clear(); mudou(false); }
   if (m === 'pes') { cam.position.set(FORA.x * 6.6 + .9, 1.62, FORA.z * 6.6); yaw = Math.atan2(FORA.x, FORA.z); pitch = -.05; avisa('W A S D ou setas para andar, Shift para ir mais rápido, arraste para olhar. Clique numa cadeira para sentar.'); canvas.focus(); }
-  document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === m)); $('bSent').classList.toggle('on', m === 'sent'); tam();
+  document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === m)); $('bSent').classList.toggle('on', m === 'sent'); tam(); mirando = null; desenhaMarcas();
 }
 $('bRefFoto').onclick = e => { vista('pes'); const f = V(-FORA.x, 0, -FORA.z), l = V(FORA.z, 0, -FORA.x); cam.position.copy(f).multiplyScalar(-4.75).addScaledVector(l, .55); cam.position.y = 1.66; yaw = Math.atan2(FORA.x, FORA.z) + .03; pitch = .0; e.target.blur(); };
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vista(b.dataset.v); b.blur(); });
-function tam() { const w = innerWidth, h = innerHeight; R.setPixelRatio($('kLeve').checked ? 1 : Math.min(devicePixelRatio, nivel ? 1 : 1.5)); R.setSize(w, h, false); imagem.setPixelRatio(R.getPixelRatio()); imagem.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); const a = 12.2, dy = -1.1; camT.left = -a * w / h; camT.right = a * w / h; camT.top = a - dy * 0; camT.bottom = -a; camT.updateProjectionMatrix(); sujo = true; }
+const CEL = matchMedia('(pointer:coarse) and (max-width:760px),(pointer:coarse) and (max-height:500px)');
+function tam() { const w = innerWidth, h = innerHeight; R.setPixelRatio($('kLeve').checked ? 1 : Math.min(devicePixelRatio, nivel ? 1 : 1.5)); R.setSize(w, h, false); imagem.setPixelRatio(R.getPixelRatio()); imagem.setSize(w, h); const emPe = CEL.matches && h > w; cam.aspect = w / h; cam.zoom = emPe && !prim() ? .65 : 1; cam.updateProjectionMatrix(); const a = emPe ? Math.max(12.2, 6.2 * h / w) : 12.2, dy = -1.1; camT.left = -a * w / h; camT.right = a * w / h; camT.top = a - dy * 0; camT.bottom = -a; camT.updateProjectionMatrix(); sujo = true; }
 addEventListener('resize', tam);
 
 /* ---------- mouse ---------- */
-const rc = new THREE.Raycaster(), chao = new THREE.Plane(V(0, 1, 0), 0), m2 = new THREE.Vector2(); let arr = null, olhando = null, toque = null, ultimaCad = null;
+const rc = new THREE.Raycaster(), chao = new THREE.Plane(V(0, 1, 0), 0), m2 = new THREE.Vector2(); let arr = null, olhando = null, toque = null, ultimaCad = null, tocou = null;
 const mira = e => { m2.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); rc.setFromCamera(m2, ativa()); };
 const noChao = e => { mira(e); return rc.ray.intersectPlane(chao, V(0, 0, 0)); };
 function pega(e) { mira(e); const h = rc.intersectObjects([...malhas.values()].map(m => m.userData.hit), false); const o = h.filter(x => !x.object.userData.oculta).find(x => { const t = TIPOS[lay().itens.find(i => i.id === x.object.userData.id).k]; return !t.plano || (t.alto && modo !== 'top'); }) || h.find(x => !x.object.userData.oculta); return o && lay().itens.find(i => i.id === o.object.userData.id); }
@@ -218,7 +261,7 @@ canvas.addEventListener('pointerdown', e => {
     if (prim()) { olhando = e; toque = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); } return;
   }
   if (escolhendo) { e.stopImmediatePropagation(); const s = cadeiraEm(e); return s ? sentaEm(s) : avisa('Clique em cima de uma cadeira. Esc cancela.'); }
-  if (medindo) { const p = noChao(e); if (!p) return; if (!medindo.a || medindo.b) medindo = { a: p }; else medindo.b = p; desenhaMarcas(); e.stopImmediatePropagation(); return; }
+  if (medindo) { passou = null; tocou = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; if (!prim()) return; } // toque marca; arrastar continua girando a vista
   if (prim()) { olhando = e; toque = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); return; }
   const i = pega(e); ultimaCad = i && TIPOS[i.k].lugar ? i.id : null;
   if (!i) { arr = { vazio: 1, x: e.clientX, y: e.clientY }; return; }
@@ -228,12 +271,13 @@ canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId); e.stopImmediatePropagation(); mudou(false);
 }, true);
 canvas.addEventListener('pointermove', e => {
+  if (medindo && e.pointerType === 'mouse' && !e.buttons && !modoFoco) passou = e;
   if (olhando) { if (toque && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) < 5) return; if (toque) { toque = null; olhando = e; if (segue) { segue = false; botoesCer(); } } yaw += (e.clientX - olhando.clientX) * .0042; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - olhando.clientY) * .0042)); olhando = e; return; }
   if (!arr?.o) return; const p = noChao(e); if (!p) return; let dx = p.x - arr.p.x, dz = p.z - arr.p.z; if (!arr.moveu && Math.hypot(dx, dz) < .04) return; arr.moveu = true;
   if ($('kIma').checked) { dx = Math.round(dx * 20) / 20; dz = Math.round(dz * 20) / 20; }
   arr.o.forEach(({ k, x, z }) => { k.x = x + dx; k.z = z + dz; aplica(k); }); mudou(false);
 });
-const solta = e => { if (toque && !modoFoco && e.type === 'pointerup') { const s = cadeiraEm(e); if (s && s.id !== assento) sentaEm(s); } toque = null; if (arr?.o && arr.moveu) { antes(arr.f); mudou(); } else if (arr?.vazio && Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 4 && sel.size) { sel.clear(); mudou(false); } arr = null; olhando = null; };
+const solta = e => { if (tocou && medindo && !modoFoco && e.isPrimary && e.type === 'pointerup' && Math.hypot(e.clientX - tocou.x, e.clientY - tocou.y) < (e.pointerType === 'mouse' ? 5 : 12)) marca(e); tocou = null; const moveu = arr?.moveu; if (toque && !medindo && !modoFoco && e.type === 'pointerup') { const s = cadeiraEm(e); if (s && s.id !== assento) sentaEm(s); } toque = null; if (arr?.o && arr.moveu) { antes(arr.f); mudou(); } else if (arr?.vazio && Math.hypot(e.clientX - arr.x, e.clientY - arr.y) < 4 && sel.size) { sel.clear(); mudou(false); } arr = null; olhando = null; if (moveu) desenhaMarcas(); };
 canvas.addEventListener('pointerup', solta); canvas.addEventListener('pointercancel', solta);
 $('bPn').onclick = e => { const o = document.body.classList.toggle('limpo'); e.target.textContent = o ? 'Mostrar painéis' : 'Esconder painéis'; e.target.blur(); };
 
@@ -259,7 +303,6 @@ canvas.addEventListener('pointermove', e => { if (dedo && e.isPrimary && Math.hy
 canvas.addEventListener('pointerup', e => { if (dedo && e.isPrimary && e.timeStamp - dedo.t < 350) { engole = true; saiFoco(); } dedo = null; });
 canvas.addEventListener('pointercancel', () => dedo = null);
 canvas.addEventListener('touchend', e => { if (engole) e.preventDefault(); engole = false; }, { passive: false }); // senão o toque que sai também clica no botão que reaparece embaixo do dedo
-$('bMed').onclick = e => { medindo = medindo ? null : {}; e.target.classList.toggle('on', !!medindo); desenhaMarcas(); if (medindo) avisa('Clique em dois pontos do piso'); };
 
 /* ---------- teclado ---------- */
 addEventListener('keydown', e => {
@@ -271,13 +314,14 @@ addEventListener('keydown', e => {
     if (modo === 'pes') { if (/^(w|a|s|d|shift|arrow.*)$/.test(k)) { e.preventDefault(); teclas.add(k); } } else if (k !== 'e') teclaCer(k, e); return;
   }
   if (k === 'f' && !ct && !e.repeat) return entraFoco();
+  if (k === 'escape' && medindo) { if (!ponta) return mede(false); ponta = null; return desenhaFita(); }
   if (k === 'escape' && escolhendo) return escolhe(false); if (!ct && teclaCer(k, e)) return;
   if (ct && k === 'z') { e.preventDefault(); return e.shiftKey ? $('bRef').click() : $('bDes').click(); } if (ct && k === 'y') { e.preventDefault(); return $('bRef').click(); }
   if (ct && k === 'd') { e.preventDefault(); return acao('dup'); } if (ct && k === 'a') { e.preventDefault(); sel = new Set(lay().itens.map(i => i.id)); return mudou(false); } if (ct) return;
   if (modo === 'pes' && /^(w|a|s|d|shift|arrow.*)$/.test(k)) { e.preventDefault(); teclas.add(k); return; }
-  if (k === 'h') $('bPn').click(); if (prim()) return;
+  if (k === 'h') $('bPn').click(); if (k === 'm' && !e.repeat) return mede(!medindo); if (prim()) return;
   if (k === 'delete' || k === 'backspace') acao('del'); else if (k === 'q') acao('e'); else if (k === 'e' || k === 'r') acao('d');
-  else if (k === 'escape') { if (medindo) $('bMed').click(); sel.clear(); mudou(false); }
+  else if (k === 'escape') { sel.clear(); mudou(false); }
   else if (k.startsWith('arrow') && sel.size) { e.preventDefault(); if (!e.repeat) antes(); const d = { arrowup: [0, -1], arrowdown: [0, 1], arrowleft: [-1, 0], arrowright: [1, 0] }[k]; selecionados().forEach(i => { i.x += d[0] * .05; i.z += d[1] * .05; aplica(i); }); mudou(); }
 });
 addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventListener('blur', () => teclas.clear());
@@ -294,18 +338,18 @@ marcaQt(); $('conv').oninput = e => { E.convidados = e.target.value; painel(); i
 $('conv').onchange = e => { const n = +e.target.value; if (n > 0 && lay().para) abreQt(n <= 60 ? 60 : 75, n); };
 $('kVaral').checked = !!E.varal; $('kGc').checked = E.gc !== false; $('kLeve').checked = !!E.leve;
 const lugares = [['Cozinha', (COZ.x0 + COZ.x1) / 2, 2.2, (COZ.frente + COZ.fundo) / 2], ['Entrada', (SAIDA[1].x + SAIDA[2].x) / 2, .5, (SAIDA[1].z + SAIDA[2].z) / 2 + .5]].map(([t, x, y, z]) => { const d = document.createElement('div'); d.className = 'lb lugar'; d.textContent = t; $('lug').append(d); return { d, p: V(x, y, z) }; });
-$('kNomes').checked = E.nomes !== false;
+$('kNomes').checked = E.nomes !== false; $('kDim').checked = !!E.dim; $('kDim').onchange = e => { E.dim = e.target.checked; desenhaMarcas(); salvar(); };
 const exibe = () => { E.nomes = $('kNomes').checked;  const vr = E.varal; E.varal = C.luzes.varal.visible = $('kVaral').checked; if (!!vr !== E.varal && PLANO) sincroniza(); E.gc = C.gcSaida.visible = $('kGc').checked; E.leve = $('kLeve').checked; tam(); R.shadowMap.needsUpdate = true; salvar(); };
 for (const k of ['kVaral', 'kGc', 'kLeve', 'kNomes']) $(k).onchange = exibe;
 const matsTelhado = new Set(); C.cobertura.traverse(o => { if (o.material) { o.material = o.material.clone(); matsTelhado.add(o.material); } });
-function telhado() { const v = $('telh').value, ver = v === 'sim' || (v === 'auto' && modo !== 'top' && !(modo === 'orb' && cam.position.y > 3.4)); matsTelhado.forEach(m => { m.colorWrite = m.depthWrite = ver; }); } // escondido, mas continua fazendo sombra
+let telhadoVisivel = true; function telhado() { const v = $('telh').value, ver = v === 'sim' || (v === 'auto' && modo !== 'top' && !(modo === 'orb' && cam.position.y > 3.4)); matsTelhado.forEach(m => { m.colorWrite = m.depthWrite = ver; }); telhadoVisivel = ver; } // escondido, mas continua fazendo sombra
 
 /* ---------- cadeira em primeira pessoa e cerimônia ---------- */
 const cer = montarCerimonia(cena); let segue = true, dicaVista = false, hBase = E.hora, tHora = 0, qSombra = 0, agitado = 0, salto = true, empe = 0;
 const lista = () => assentos(lay().itens), atual = () => lista().find(s => s.id === assento);
 const bolinhas = new THREE.InstancedMesh(new THREE.CircleGeometry(.17, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: .92 }), 300); bolinhas.renderOrder = 6; bolinhas.visible = false; bolinhas.frustumCulled = false; cena.add(bolinhas);
 function pintaBolinhas() { const m = new THREE.Matrix4(), l = lista().slice(0, 300), a = new THREE.Color('#e8871e'), b = new THREE.Color('#3f6f9f'); l.forEach((s, i) => { bolinhas.setMatrixAt(i, m.makeTranslation(s.x, .95, s.z)); bolinhas.setColorAt(i, noSol(V(s.x, OLHOS.sentado, s.z)) ? a : b); }); bolinhas.count = l.length; bolinhas.instanceMatrix.needsUpdate = true; if (bolinhas.instanceColor) bolinhas.instanceColor.needsUpdate = true; }
-function escolhe(v) { if (v && !lista().length) return avisa('Este layout ainda não tem cadeiras.'); escolhendo = v; if (v) { if (medindo) $('bMed').click(); sel.clear(); vista('top'); pintaBolinhas(); mudou(false); avisa('Clique em uma cadeira. Laranja: no sol agora. Azul: na sombra.'); } bolinhas.visible = v; $('cEsc').classList.toggle('on', v); sujo = true; }
+function escolhe(v) { if (v && !lista().length) return avisa('Este layout ainda não tem cadeiras.'); escolhendo = v; if (v) { if (medindo) mede(false); sel.clear(); vista('top'); pintaBolinhas(); mudou(false); avisa('Clique em uma cadeira. Laranja: no sol agora. Azul: na sombra.'); } bolinhas.visible = v; $('cEsc').classList.toggle('on', v); sujo = true; }
 function cadeiraEm(e) { const i = pega(e), l = lista(); mira(e); let c = null; if (i && TIPOS[i.k].lugar) { const p = rc.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), -.45), V(0, 0, 0)) || i, d = s => Math.hypot(s.x - p.x, s.z - p.z); c = l.filter(s => s.item === i.id).sort((a, b) => d(a) - d(b))[0]; } else if (escolhendo) { const p = noChao(e); c = p && l.map(s => [Math.hypot(s.x - p.x, s.z - p.z), s]).filter(x => x[0] < .4).sort((a, b) => a[0] - b[0])[0]?.[1]; } return c; }
 function sentaEm(s) {
   if (!s) return; escolhe(false); abreCer(true); vista('sent'); assento = s.id; refazCer = true; segue = true; salto = true; prepara(); if (!dicaVista) { dicaVista = true; avisa('Arraste para olhar em volta. A e D inclinam o corpo, a roda do mouse aproxima, E levanta.'); } cam.position.set(s.x, OLHOS.sentado, s.z); empe = OP.pe ? cer.emPe() : 0; const f = cer.foco(V(0, 0, 0)); yaw = Math.atan2(s.x - f.x, s.z - f.z); pitch = 0; botoesCer(); painel(); canvas.focus();
@@ -448,6 +492,17 @@ $('arrC').onsubmit = e => {
   else E.compras.push({ id: novoId(), novo: 1, papel: f.papel, nome: f.nome.trim(), link: url(f.link), qtd: +f.qtd || 0, preco: n('preco'), cor: f.usaCor ? f.cor : undefined, diam: n('diam', 100), alt: n('alt', 100), larg: n('larg'), comp: n('comp') });
   e.target.reset(); remonta(); avisa('Adicionado');
 };
+/* ---------- celular: um painel por vez ---------- */
+const abre = p => { document.body.dataset.p = p; document.querySelectorAll('[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === p); b.setAttribute('aria-expanded', b.dataset.m === p); }); };
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+  const p = b.dataset.m === document.body.dataset.p ? '' : b.dataset.m; b.blur();
+  if (p === 'arr') abreArr(true); else if (!$('arr').hidden) abreArr(false);
+  if (p === 'cer') abreCer(true); abre(p);
+});
+// quem pede para ver ou mexer no deck fecha o painel
+document.addEventListener('click', e => { if (CEL.matches && e.target.closest('#esq button,[data-v],#bRefFoto,#bSent,#bMed,#cEsc,#cPlay,#cFec,#aFec,[data-e]')) abre(''); });
+canvas.addEventListener('pointerdown', () => { if (!CEL.matches || !document.body.dataset.p) return; if (!$('arr').hidden) abreArr(false); abre(''); }, true);
+
 /* ---------- quadro a quadro ---------- */
 function anda(dt) {
   const f = (teclas.has('w') || teclas.has('arrowup')) - (teclas.has('s') || teclas.has('arrowdown')), l = (teclas.has('d') || teclas.has('arrowright')) - (teclas.has('a') || teclas.has('arrowleft')), v = (teclas.has('shift') ? 4 : 1.7) * dt;
@@ -456,9 +511,9 @@ function anda(dt) {
 }
 const tmp = V(0, 0, 0), imagem = montarImagem(R, cena, cam);
 function quadro() {
-  const c = ativa(); telhado(); const plana = modo === 'top' || $('kLeve').checked; C.agua.visible = !plana; C.aguaPlana.visible = plana; cena.fog.far = modo === 'top' ? 9999 : 230; cena.fog.near = modo === 'top' ? 9000 : 60;
+  const c = ativa(); grupoFita.visible = marcas.visible; telhado(); const plana = modo === 'top' || $('kLeve').checked; C.agua.visible = !plana; C.aguaPlana.visible = plana; cena.fog.far = modo === 'top' ? 9999 : 230; cena.fog.near = modo === 'top' ? 9000 : 60;
   if (plana || simples) R.render(cena, c); else imagem.render();
-  const nomes = E.nomes && !(cerAberta && prim()); $('lug').hidden = !nomes; for (const r of nomes ? [...rotulos, ...lugares] : rotulos) { tmp.copy(r.p).project(c); r.d.style.display = tmp.z < 1 ? '' : 'none'; r.d.style.left = (tmp.x + 1) / 2 * innerWidth + 'px'; r.d.style.top = (1 - tmp.y) / 2 * innerHeight + 'px'; }
+  const postos = []; const nomes = E.nomes && !E.dim && !(cerAberta && prim()); $('lug').hidden = !nomes; for (const r of [...rotulos, ...rotFita, ...(nomes ? lugares : [])]) { tmp.copy(r.p).project(c); r.d.style.display = tmp.z < 1 ? '' : 'none'; const x = (tmp.x + 1) / 2 * innerWidth; let y = (1 - tmp.y) / 2 * innerHeight; if (r.larg && tmp.z < 1) { for (let n = 0; n < 6 && postos.some(q => Math.abs(q.x - x) < (q.l + r.larg) / 2 && Math.abs(q.y - y) < 20); n++) y += 20; postos.push({ x, y, l: r.larg }); } r.d.style.left = x + 'px'; r.d.style.top = y + 'px'; } // rótulos de dimensão não ficam um em cima do outro
   c.getWorldDirection(tmp); $('agulha').setAttribute('transform', `rotate(${modo === 'top' ? 0 : -Math.atan2(tmp.x, -tmp.z) / rad})`);
 }
 let ult = performance.now();
@@ -476,10 +531,11 @@ function laco(t) {
   if (tocando) { E.hora += dt * .55; if (E.hora >= 20.5) { E.hora = 20.5; para(); } aplicaSol(false); }
   if (cerAberta) passaCer(dt);
   if (modo === 'pes') { anda(dt); perto(); } else if (modo === 'sent') sentado(dt); else if (modo === 'orb') oP.update(); else oT.update();
+  if (passou && medindo) { const m = ondeEncosta(passou), nada = !m && !mirando; mirando = m; passou = null; if (!nada) desenhaFita(); }
   ofusca(dt);
   if (nivel !== 1) { simples = false; C.agua.material.uniforms.time.value += dt * .22; quadro(); return; }
   if (mexeu()) { parado = 0; pronto = false; simples = true; C.agua.material.uniforms.time.value += dt * .22; quadro(); } else if (!pronto && (parado += dt) > .25) { simples = false; quadro(); pronto = true; }
 }
 listaLay(); vista('orb'); document.querySelector('[data-v=orb]').classList.add('on'); exibe(); refaz(); aplicaSol(false);
 setTimeout(() => { ult = performance.now(); requestAnimationFrame(t => { try { laco(t); } finally { $('carga').remove(); } }); }, 60); // dá tempo de o aviso aparecer antes da primeira imagem, que é a demorada
-window.__deck = { get varal() { return C.luzes.varal.userData; }, get plano() { return PLANO; }, sincroniza, cer, lista, sentaEm, vaiPara, get modo() { return modo; }, get olhar() { return [yaw, pitch]; }, set olhar(v) { segue = false; [yaw, pitch] = v; }, E, R, cam, oP, get resumo() { return resumoAnt; }, get sol() { return S; }, noSol: (x, y, z) => noSol(V(x, y, z)), vista, get prob() { return prob; }, get sel() { return sel; }, setHora: h => { E.hora = h; aplicaSol(false); }, proj: (x, y, z) => { const p = V(x, y, z).project(ativa()); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, pose: (x, y, z, tx, ty, tz) => { cam.position.set(x, y, z); oP.target.set(tx, ty, tz); } };
+window.__deck = { get fitas() { return fitas.map(f => [f.a, f.b].map(p => solto(p, lay().itens)?.toArray())); }, tamanho: ids => tamanho(lay().itens.filter(i => ids.includes(i.id)), malhas),  get varal() { return C.luzes.varal.userData; }, get plano() { return PLANO; }, sincroniza, cer, lista, sentaEm, vaiPara, get modo() { return modo; }, get olhar() { return [yaw, pitch]; }, set olhar(v) { segue = false; [yaw, pitch] = v; }, E, R, cam, oP, get resumo() { return resumoAnt; }, get sol() { return S; }, noSol: (x, y, z) => noSol(V(x, y, z)), vista, get prob() { return prob; }, get sel() { return sel; }, setHora: h => { E.hora = h; aplicaSol(false); }, proj: (x, y, z) => { const p = V(x, y, z).project(ativa()); return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight]; }, pose: (x, y, z, tx, ty, tz) => { cam.position.set(x, y, z); oP.target.set(tx, ty, tz); } };

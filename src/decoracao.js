@@ -39,7 +39,7 @@ function hortensia(r, c) {
 function folha(l) { const g = new THREE.PlaneGeometry(l * .42, l, 2, 3).translate(0, l / 2, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) / l; p.setXYZ(i, p.getX(i) * Math.sin(3.1416 * (t * .86 + .1)), p.getY(i), -Math.abs(p.getX(i)) * .35 - t * t * l * .25); } g.computeVertexNormals(); return g; }
 // Peças separadas em grupos: op = opaco, vi = vidro, fogo = chama; com x na frente = ainda falta comprar
 const bota = (S, falta, t, ...g) => (S[(falta ? 'x' : '') + t] ||= []).push(...g), fecha = S => Object.fromEntries(Object.entries(S).map(([k, l]) => [k, junta(l)]));
-const FLOR = { hortensia: ['hortensia', 'azul'], rosa: ['rosa', 'amarelo'], rosab: ['rosa', 'branco'] };
+const FLOR = { peonia: ['rosa', 'branco'], hortensia: ['hortensia', 'azul'], rosa: ['rosa', 'amarelo'], rosab: ['rosa', 'branco'] };
 function flor(h, e = 1) { const [forma, pal] = FLOR[h.p], f = h.forma || forma, r = (h.diam ? h.diam / 2 : f === 'rosa' ? .046 : .058) * e, c = h.cor || sorteia(PALETA[pal]); return f === 'rosa' ? rosa(r, c) : hortensia(r, c); }
 const folhas = (S, hs, n, faz) => { for (const h of hs) for (let i = 0; i < n; i++) bota(S, h.f, 'op', pinta(faz(), h.cor || sorteia(PALETA.folha), 1)); };
 const FILTRO = h => h.p !== 'folhagem' && h.p !== 'mosquitinho'; // só as flores grandes
@@ -172,6 +172,7 @@ export function posta(sp, w, d) {
     if (c.t !== 'velas') { arranjo(S, c.arr, c.t === 'flor' ? 'vaso' : 'vasinho', c.x, y + .006, 0, c.t === 'flor' ? 1 : .8); continue; }
     c.v.forEach(({ v, c: k }, i) => { const x = c.x + [-.07, .05][i]; let a = y + .006; if (k) a += redondo(S, 'castical', k, x, a, 0); if (v) { a += redondo(S, 'vela', v, x, a, 0, v.f, v.alt ? 1 : [1.1, .75][i]); bota(S, v.f, 'fogo', semUv(new THREE.SphereGeometry(.009, 8, 6).scale(1, 2.2, 1).translate(x, a + .018, 0))); } });
   }
+  for (const p of sp.peo || []) bota(S, p.f, 'op', flor(p).scale(1, .6, 1).translate(p.x, y + .018, p.z));
   for (const k of sp.cart || []) coracao(S, k, k.x, y + .007, 0);
   if (sp.verde) for (let i = 0; i < w * 90; i++) bota(S, sp.verde.f, 'op', pinta(aponta(folha(entre(.06, .11)).rotateY(al() * 6), V(entre(-1, 1), entre(.1, .7), entre(-.8, .8)).normalize(), entre(-.48, .48) * w, y + .012, entre(-.045, .045)), sp.verde.cor || sorteia(PALETA.folha), 1));
   return fecha(S);

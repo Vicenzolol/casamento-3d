@@ -12,6 +12,8 @@ Dava para responder no papel. Preferimos montar o deck inteiro em 3D.
 
 **Montar o salão.** Arraste mesas, cadeiras, buffet e mesa do bolo, tudo em tamanho real. A página avisa quando uma peça bate na outra ou sai do deck, e já vem com layouts prontos para 60 e 75 pessoas.
 
+**Medir qualquer coisa.** A fita métrica vai de um ponto a outro, no piso ou no alto, gruda nos cantos das peças e mostra o vão livre entre elas. Ao selecionar uma peça, aparecem largura, profundidade e altura.
+
 **Ver o sol de cada lugar.** Escolha o dia e a hora, e as sombras acompanham. Ao escolher uma cadeira, as laranjas estão no sol e as azuis, na sombra.
 
 ![Cadeiras no sol em laranja e na sombra em azul](docs/imagens/sol.jpg)
@@ -45,6 +47,7 @@ Depois é só abrir `dist/index.html` com dois cliques. É um arquivo só, sem s
 | `Ctrl` + `D` | duplica |
 | `Delete` | apaga |
 | `Ctrl` + `Z` e `Ctrl` + `Y` | desfaz e refaz |
+| `M` | abre e fecha a fita métrica |
 | `H` | esconde os painéis |
 | `F` | deixa só a cena na tela |
 | `W` `A` `S` `D` | andam pelo deck, no modo Andar |

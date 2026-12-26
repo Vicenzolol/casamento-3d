@@ -173,7 +173,7 @@ export const COPAS = []; // esferas usadas na conta de sombra
 export function montarCenario(cena) {
   const estr = estrutura(); cena.add(piso(), estr.fixo, estr.cobertura);
   const trechos = POSTES.map((p, i) => [p, POSTES[(i + 1) % 6]]).filter((_, i) => i !== MED.ladoEntrada);
-  cena.add(guardaCorpo(trechos));
+  const gc = guardaCorpo(trechos); cena.add(gc);
   const gcSaida = guardaCorpo([[SAIDA[0], SAIDA[1]], [SAIDA[1], { x: COZ.x0, z: COZ.frente + .1 }], [SAIDA[3], SAIDA[2]]]); cena.add(gcSaida);
 
   const chaoS = forma(Array.from({ length: 72 }, (_, i) => { const d = dir(i * 5); return { x: d.x * 170, z: d.z * 170 }; })); chaoS.holes.push(new THREE.Path(curvo.map(p => new THREE.Vector2(p.x, -p.z))));
@@ -190,11 +190,11 @@ export function montarCenario(cena) {
   agua.rotation.x = -Math.PI / 2; agua.position.y = AGUA; cena.add(agua);
   const aguaPlana = new THREE.Mesh(agGeo, std({ color: '#7d8f63', roughness: .35 })); aguaPlana.rotation.x = -Math.PI / 2; aguaPlana.position.y = AGUA; aguaPlana.receiveShadow = true; aguaPlana.visible = false; cena.add(aguaPlana);
 
-  vegetacao(cena); estr.cobertura.add(cozinha(cena));
+  vegetacao(cena); const nCena = cena.children.length; estr.cobertura.add(cozinha(cena)); const firmes = [estr.fixo, gc, ...cena.children.slice(nCena)]; // onde a fita métrica encosta
   // galpão ao norte, visto no satélite
   const gal = new THREE.Group(); for (const x of [-4, .7, 5.4]) for (const z of [-24, -19]) gal.add(malha(tronco(V(x, CHAO, z), V(x, 2.7, z), .1), MAT.tora));
   const tg = new THREE.BoxGeometry(11, .08, 3.9); gal.add(malha(tg.clone().rotateX(.3).translate(.7, 3.1, -19.7), std({ color: '#8d8378' })), malha(tg.clone().rotateX(-.3).translate(.7, 3.1, -23.3), std({ color: '#8d8378' }))); cena.add(gal);
-  return { ...estr, gcSaida, agua, aguaPlana, ceu: ceu(cena), ceuMalha, luzes: luzes(cena, estr.cobertura) };
+  return { ...estr, firmes, gcSaida, agua, aguaPlana, ceu: ceu(cena), ceuMalha, luzes: luzes(cena, estr.cobertura) };
 }
 
 // Cozinha: aberta para o deck, fogão a lenha do lado do lago, pia e freezer no fundo, fogão a gás na parede leste

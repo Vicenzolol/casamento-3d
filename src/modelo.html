@@ -18,7 +18,8 @@ button:hover{border-color:var(--a)}button:focus-visible,input:focus-visible,sele
 .gr{display:grid;grid-template-columns:1fr 1fr;gap:5px}.co{display:flex;gap:6px;margin:6px 0}.co button{width:27px;height:27px;border-radius:50%;padding:0}.co button.on{outline:2px solid var(--a);outline-offset:2px}
 #sol{left:10px;right:10px;bottom:10px;padding:9px 14px}#sol .l1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#hora{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;min-width:62px}#sol input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--a)}#sinfo{color:var(--s);margin-left:auto}
 #sol input[type=date],#conv{border:1px solid var(--l);border-radius:7px;padding:4px 6px;background:#fff}#conv{width:64px;text-align:right}
-.lb{position:fixed;transform:translate(-50%,-50%);background:#fffdf8;border:1px solid var(--l);border-radius:6px;padding:1px 6px;font-weight:600;pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}.lb.lugar{background:var(--a);border-color:var(--a);color:#fff;padding:2px 9px}.lb.ruim{border-color:var(--r)}
+#rot,#lug{position:fixed;z-index:0}.lb{position:fixed;transform:translate(-50%,-50%);background:#fffdf8;border:1px solid var(--l);border-radius:6px;padding:1px 6px;font-weight:600;pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}.lb.lugar{background:var(--a);border-color:var(--a);color:#fff;padding:2px 9px}.lb.ruim{border-color:var(--r)}.lb.cota{color:var(--a);border-color:var(--a);font-size:12px;padding:0 5px}.lb.fita{background:#ffcf1a;border-color:#2b2118;color:#2b2118;z-index:1}.ln.sub{font-size:12px;color:var(--s);padding:1px 0}.ln.sub b{font-weight:400;white-space:nowrap}
+#fita{left:222px;bottom:118px;padding:8px 12px;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:300px;z-index:2}.cer #fita{left:254px}.arr #fita{left:412px}.limpo #fita{left:10px!important}#fita[hidden]{display:none}#fTxt{color:var(--s)}#fRes{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;font-variant-numeric:tabular-nums}#fRes:empty{display:none}#fRes b{font-size:18px}#fita .gr{grid-template-columns:repeat(3,1fr)}#fita button:disabled{opacity:.5;cursor:default}
 #rosa{position:fixed;right:266px;bottom:124px;width:58px;height:58px;pointer-events:none}#aviso{position:fixed;left:50%;bottom:132px;transform:translateX(-50%);background:#33291fee;color:#fff;border-radius:8px;padding:7px 13px;opacity:0;transition:opacity .2s;pointer-events:none}#aviso.v{opacity:1}
 #carga{position:fixed;inset:0;display:grid;place-items:center;background:#e9e2d5;font-size:18px;z-index:9}label.ck{display:flex;gap:7px;align-items:center;padding:3px 0;cursor:pointer}.qt{display:flex;gap:4px;margin-left:auto}.dica{color:var(--s);margin:6px 0 0}
 .cheio{width:100%;margin-top:8px}#cer{top:10px;left:10px;width:236px;max-height:calc(100% - 128px);overflow:auto;padding:10px}#cer[hidden]{display:none}#cT{width:100%;margin:8px 0 2px;accent-color:var(--a)}#cEt button{display:block;width:100%;text-align:left;margin-top:2px;padding:2px 9px}#cInfo{margin-bottom:6px}
@@ -36,8 +37,25 @@ button:hover{border-color:var(--a)}button:focus-visible,input:focus-visible,sele
 .foco .pn,.foco #rot,.foco #lug,.foco #rosa,.foco #aviso,.foco #leg{display:none!important}
 #bVolta{display:none;position:fixed;top:10px;right:10px;z-index:8;opacity:.6;box-shadow:0 2px 8px #0003}.foco #bVolta{display:block}#bVolta:hover,#bVolta:focus-visible{opacity:1}
 #saida{position:fixed;left:50%;top:54px;transform:translateX(-50%);background:#33291fd9;color:#fff;border-radius:20px;padding:7px 16px;opacity:0;transition:opacity .5s;pointer-events:none;white-space:nowrap;z-index:8}#saida.v{opacity:1}
+#mob{display:none}
+/* celular: só o deck, e um painel por vez chamado pela barra de baixo. A mesma condição está em principal.js (CEL) */
+@media (pointer:coarse) and (max-width:760px),(pointer:coarse) and (max-height:500px){
+body #topo.pn,body #esq.pn,body #dir.pn,body #sol.pn,body #cer.pn,body #arr.pn{display:none;top:auto;left:8px;right:8px;width:auto;bottom:calc(66px + env(safe-area-inset-bottom));max-height:min(60%,calc(100% - 90px));overflow:auto;overscroll-behavior:contain;z-index:3}
+body[data-p=topo] #topo.pn{display:flex}body[data-p=esq] #esq.pn{display:grid;grid-template-columns:1fr 1fr;gap:0 6px}body[data-p=dir] #dir.pn,body[data-p=sol] #sol.pn,body[data-p=cer] #cer.pn:not([hidden]){display:block}
+body[data-p=arr] #arr.pn:not([hidden]){display:flex;height:75%;max-height:calc(100% - 90px);overflow:hidden}
+#esq h2{grid-column:1/-1}#topo select{flex:1;max-width:none}#topo .sp{flex-basis:100%}#bPn,#bArr,#bCer{display:none}
+button,select{min-height:38px}input,select{font-size:16px!important}label.ck{min-height:34px}
+#mob{display:flex;gap:4px;position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));padding:4px;z-index:4}
+#mob button{flex:1;min-width:0;height:44px;padding:2px 0;font-size:11px;line-height:1.2;border-color:transparent;position:relative}#mob button span{display:block;font-size:17px}
+body:has(#sel button) #mob [data-m=dir]::after{content:"";position:absolute;top:5px;right:12px;width:8px;height:8px;border-radius:50%;background:var(--a)}
+#rosa,.cer #rosa,.arr #rosa,.limpo #rosa{top:10px;right:10px;bottom:auto;width:44px;height:44px}
+#aviso{bottom:74px;width:max-content;max-width:calc(100% - 24px);z-index:5}#leg{top:62px;max-width:calc(100% - 24px);width:max-content;white-space:normal;text-align:center}
+#arr form{grid-template-columns:minmax(0,1fr)}.tres select{width:0}
+body #fita.pn{left:8px;right:8px;width:auto;max-width:none;bottom:calc(66px + env(safe-area-inset-bottom))}body[data-p]:not([data-p=""]) #fita{display:none}body:has(#fita:not([hidden])) #aviso{bottom:200px}
+.foco #mob{display:none}
+}
 </style></head><body>
-<canvas id="c" tabindex="0" aria-label="Deck em 3D"></canvas>
+<canvas id="c" tabindex="0" aria-label="Deck em 3D"></canvas><div id="lug"></div><div id="rot"></div>
 <div id="carga">Preparando o deck…</div>
 <div class="pn" id="esq"></div>
 <div class="pn" id="topo">
@@ -50,12 +68,13 @@ button:hover{border-color:var(--a)}button:focus-visible,input:focus-visible,sele
  <div id="sel"></div>
  <h2>Mostrar</h2>
  <div class="ln"><label for="telh">Telhado</label><select id="telh"><option value="auto">Automático</option><option value="sim">Sempre</option><option value="nao">Esconder</option></select></div>
- <label class="ck"><input type="checkbox" id="kVaral">Varal de luzes</label><label class="ck"><input type="checkbox" id="kGc" checked>Guarda-corpo na entrada</label><label class="ck"><input type="checkbox" id="kNomes" checked>Nomes: cozinha e entrada</label><label class="ck"><input type="checkbox" id="kIma" checked>Encaixe de 5 cm</label><label class="ck"><input type="checkbox" id="kLeve">Modo leve (PC lento)</label>
+ <label class="ck"><input type="checkbox" id="kVaral">Varal de luzes</label><label class="ck"><input type="checkbox" id="kGc" checked>Guarda-corpo na entrada</label><label class="ck"><input type="checkbox" id="kNomes" checked>Nomes: cozinha e entrada</label><label class="ck"><input type="checkbox" id="kDim">Dimensões de todas as peças</label><label class="ck"><input type="checkbox" id="kIma" checked>Encaixe de 5 cm</label><label class="ck"><input type="checkbox" id="kLeve">Modo leve (PC lento)</label>
  <h2>Ferramentas</h2>
- <div class="gr"><button id="bMed">Medir</button><button id="bFoto">Baixar foto</button><button id="bDes" title="Ctrl+Z">Desfazer</button><button id="bRef" title="Ctrl+Y">Refazer</button><button id="bExp">Exportar</button><button id="bImp">Importar</button></div><input type="file" id="arq" accept=".json" hidden>
+ <div class="gr"><button id="bMed" title="Tecla M">Fita métrica</button><button id="bFoto">Baixar foto</button><button id="bDes" title="Ctrl+Z">Desfazer</button><button id="bRef" title="Ctrl+Y">Refazer</button><button id="bExp">Exportar</button><button id="bImp">Importar</button></div><input type="file" id="arq" accept=".json" hidden>
 </div>
 <svg id="rosa" viewBox="-30 -30 60 60" aria-label="Bússola"><circle r="28" fill="#fbf7efee" stroke="#ded3c2"/><g id="agulha"><path d="M0-19 5 0H-5Z" fill="#b3261e"/><path d="M0 19 5 0H-5Z" fill="#a59a8c"/><text y="-20" font-size="9" text-anchor="middle" font-weight="700" fill="#33291f">N</text></g></svg>
-<div id="rot"></div><div id="lug"></div><div id="aviso" role="status"></div>
+<div class="pn" id="fita" hidden><div id="fTxt" role="status"></div><div id="fRes"></div><div class="gr"><button id="fMed">Parar</button><button id="fVol">Desfazer</button><button id="fLim" title="Apaga todas as medidas">Limpar</button></div></div>
+<div id="aviso" role="status"></div>
 <div class="pn" id="cer" hidden>
  <h2>Sua cadeira</h2><div id="cInfo"></div>
  <div class="gr"><button id="cAnt" title="Seta para a esquerda">◀ Anterior</button><button id="cPro" title="Seta para a direita">Próxima ▶</button><button id="cEsc">Escolher</button><button id="cLev" title="Tecla E">Levantar</button></div>
@@ -72,6 +91,7 @@ button:hover{border-color:var(--a)}button:focus-visible,input:focus-visible,sele
  <div class="abas" role="tablist"><button role="tab" data-aba="arr">Arrumações</button><button role="tab" data-aba="lista">Checklist</button><button role="tab" data-aba="temos">O que temos</button><button id="aFec" title="Voltar à montagem" aria-label="Fechar">✕</button></div>
  <div id="arrC"></div>
 </div>
+<nav class="pn" id="mob" aria-label="Painéis"><button data-m="topo"><span>👁</span>Vista</button><button data-m="esq"><span>➕</span>Peças</button><button data-m="dir"><span>⚙</span>Ajustes</button><button data-m="sol"><span>☀</span>Sol</button><button data-m="arr"><span>🧾</span>Arrumar</button><button data-m="cer"><span>💍</span>Cerimônia</button></nav>
 <button id="bVolta" title="Esc ou F">✕ Mostrar interface</button><div id="saida" role="status"></div><div id="brilho"></div><div id="leg" role="status"></div>
 <div class="pn" id="sol">
  <div class="l1"><span id="hora"></span><button id="bPlay">▶ Passar o dia</button><button data-h="15">15h</button><button data-h="16.5">16h30</button><button data-h="17.5">17h30</button><button data-h="por">Pôr do sol</button><button data-h="19.5">Noite</button><input type="date" id="data" aria-label="Data"><span id="sinfo"></span><button id="bFoco" title="Só a cena 3D (tecla F)">⛶ Foco</button></div>
