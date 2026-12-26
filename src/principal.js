@@ -216,7 +216,7 @@ $('bApg').onclick = () => { if (E.layouts.length < 2) return avisa('Precisa sobr
 const passo = (de, pra) => { if (!de.length) return; pra.push(foto()); lay().itens = JSON.parse(de.pop()); refaz(); };
 $('bDes').onclick = () => passo(volta, frente); $('bRef').onclick = () => passo(frente, volta);
 const baixa = (url, nome) => { const a = document.createElement('a'); a.href = url; a.download = nome; a.click(); };
-$('bFoto').onclick = () => { marcas.visible = false; simples = false; quadro(); baixa(canvas.toDataURL('image/png'), `deck-${lay().nome}-${hhmm(E.hora).replace(':', 'h')}.png`); marcas.visible = true; };
+$('bFoto').onclick = () => { marcas.visible = false; simples = false; resolucao(nitidez); quadro(); baixa(canvas.toDataURL('image/png'), `deck-${lay().nome}-${hhmm(E.hora).replace(':', 'h')}.png`); marcas.visible = true; };
 $('bExp').onclick = () => baixa(URL.createObjectURL(new Blob([JSON.stringify(E)], { type: 'application/json' })), 'layouts-casamento.json');
 $('bImp').onclick = () => $('arq').click();
 $('arq').onchange = async e => {
@@ -233,7 +233,10 @@ cam.layers.enable(1); camT.layers.enable(1); cam.position.set(9.5, 5.6, 12.5); c
 const oP = new OrbitControls(cam, canvas), oT = new OrbitControls(camT, canvas);
 oP.target.set(0, .7, 0); oP.maxPolarAngle = 1.545; oP.minDistance = 1.5; oP.maxDistance = 45; oP.enableDamping = oT.enableDamping = true; oP.dampingFactor = oT.dampingFactor = .12;
 oT.enableRotate = false; oT.mouseButtons.LEFT = THREE.MOUSE.PAN; oT.touches.ONE = THREE.TOUCH.PAN; oT.minZoom = .5; oT.maxZoom = 6; oT.target.set(.6, 0, -3.4); camT.position.set(.6, 60, -3.4); oT.update();
-let yaw = 0, pitch = -.05, nivel = 0; const teclas = new Set();
+// placa de vídeo simples (integrada antiga ou de celular básico) já começa na qualidade econômica, sem passar pelos segundos lentos do começo
+const PLACA = (() => { const g = R.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); })();
+const FRACA = /Intel.*\bU?HD Graphics|SwiftShader|llvmpipe|Basic Render|Mali-(4|T|G[357]\d\b)|Adreno.*\b[3-5]\d\d\b|PowerVR/i.test(PLACA);
+let yaw = 0, pitch = -.05, nivel = FRACA ? 1 : 0, nitidez = 1, escala = 1; // nitidez: resolução com a cena parada; escala: quanto dela se usa em movimento const teclas = new Set();
 const ativa = () => modo === 'top' ? camT : cam, prim = (m = modo) => m === 'pes' || m === 'sent';
 let orbSalva = null;
 function vista(m) {
@@ -246,7 +249,7 @@ function vista(m) {
 $('bRefFoto').onclick = e => { vista('pes'); const f = V(-FORA.x, 0, -FORA.z), l = V(FORA.z, 0, -FORA.x); cam.position.copy(f).multiplyScalar(-4.75).addScaledVector(l, .55); cam.position.y = 1.66; yaw = Math.atan2(FORA.x, FORA.z) + .03; pitch = .0; e.target.blur(); };
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { vista(b.dataset.v); b.blur(); });
 const CEL = matchMedia('(pointer:coarse) and (max-width:760px),(pointer:coarse) and (max-height:500px)');
-function tam() { const w = innerWidth, h = innerHeight; R.setPixelRatio($('kLeve').checked ? 1 : Math.min(devicePixelRatio, nivel ? 1 : 1.5)); R.setSize(w, h, false); imagem.setPixelRatio(R.getPixelRatio()); imagem.setSize(w, h); const emPe = CEL.matches && h > w; cam.aspect = w / h; cam.zoom = emPe && !prim() ? .65 : 1; cam.updateProjectionMatrix(); const a = emPe ? Math.max(12.2, 6.2 * h / w) : 12.2, dy = -1.1; camT.left = -a * w / h; camT.right = a * w / h; camT.top = a - dy * 0; camT.bottom = -a; camT.updateProjectionMatrix(); sujo = true; }
+function tam() { const w = innerWidth, h = innerHeight; escala = 1; R.setPixelRatio($('kLeve').checked ? 1 : Math.min(devicePixelRatio, nivel ? 1 : 1.5)); nitidez = R.getPixelRatio(); R.setSize(w, h, false); imagem.setPixelRatio(nitidez); imagem.setSize(w, h); const emPe = CEL.matches && h > w; cam.aspect = w / h; cam.zoom = emPe && !prim() ? .65 : 1; cam.updateProjectionMatrix(); const a = emPe ? Math.max(12.2, 6.2 * h / w) : 12.2, dy = -1.1; camT.left = -a * w / h; camT.right = a * w / h; camT.top = a - dy * 0; camT.bottom = -a; camT.updateProjectionMatrix(); sujo = true; }
 addEventListener('resize', tam);
 
 /* ---------- mouse ---------- */
@@ -518,12 +521,20 @@ function quadro() {
 }
 let ult = performance.now();
 // nivel 0: tudo o tempo todo. nivel 1 (placa fraca): imagem simples enquanto algo se mexe e a completa, uma vez só, quando para
+// no modo leve e na vista de cima a água é parada, então também só se desenha quando algo muda
 let simples = false, parado = 0, pronto = false, chave = '';
 const mexeu = () => { if (cerAberta && (cer.tocando || agitado > 0)) sujo = true; const c = ativa(), k = [...c.position.toArray(), ...c.quaternion.toArray(), c.zoom].map(n => n.toFixed(4)).join(); const m = k !== chave || sujo || tocando || !!arr; chave = k; sujo = false; return m; };
+// em movimento, usa menos pixels até ficar fluido; parou, volta à resolução cheia
+let nQ = 0, sQ = 0; function afina(dt) {
+  if (parado) { nQ = sQ = 0; return; } // o primeiro quadro depois de uma pausa carrega o tempo da imagem completa
+  sQ += dt; if (++nQ < 10) return; const m = sQ / nQ; nQ = sQ = 0; if (m > .03 && escala > .5) escala = Math.max(.5, escala - (m > .045 ? .3 : .15));
+}
+const resolucao = r => { if (Math.abs(R.getPixelRatio() - r) > .001) R.setPixelRatio(r); };
+for (const ev of ['input', 'change', 'click']) document.addEventListener(ev, () => { sujo = true; });
 // se o computador não acompanha, baixa a qualidade sozinho: primeiro a resolução, depois o modo leve
 let conta = 0, soma = 0, mediu = 0; function vigia(dt) {
-  if (document.hidden || dt >= .1 && conta < 3 || nivel > 1 || (nivel === 1 && !simples) || $('kLeve').checked || modo === 'top') { conta = soma = 0; return; }
-  conta++; soma += dt; if (conta < 60 && soma < 5) return; const m = soma / conta; conta = soma = 0; if (!mediu++) return; // a primeira medida inclui o carregamento
+  if (document.hidden || dt >= .1 && conta < 3 || nivel > 1 || (nivel === 1 && (!simples || escala > .5)) || $('kLeve').checked || modo === 'top') { conta = soma = 0; return; }
+  conta++; soma += dt; if (conta < 40 && soma < 1.5) return; const m = soma / conta; conta = soma = 0; if (!mediu++) return; // a primeira medida inclui o carregamento
   if (m > (nivel ? .09 : .05)) { nivel++; sujo = true; if (nivel > 1) { $('kLeve').checked = true; exibe(); avisa('Liguei o modo leve para não travar. Dá para desligar em "Mostrar".'); } else tam(); }
 }
 function laco(t) {
@@ -533,8 +544,8 @@ function laco(t) {
   if (modo === 'pes') { anda(dt); perto(); } else if (modo === 'sent') sentado(dt); else if (modo === 'orb') oP.update(); else oT.update();
   if (passou && medindo) { const m = ondeEncosta(passou), nada = !m && !mirando; mirando = m; passou = null; if (!nada) desenhaFita(); }
   ofusca(dt);
-  if (nivel !== 1) { simples = false; C.agua.material.uniforms.time.value += dt * .22; quadro(); return; }
-  if (mexeu()) { parado = 0; pronto = false; simples = true; C.agua.material.uniforms.time.value += dt * .22; quadro(); } else if (!pronto && (parado += dt) > .25) { simples = false; quadro(); pronto = true; }
+  if (!nivel && !$('kLeve').checked && modo !== 'top') { simples = false; resolucao(nitidez); C.agua.material.uniforms.time.value += dt * .22; quadro(); return; }
+  if (mexeu()) { afina(dt); parado = 0; pronto = false; simples = true; resolucao(nitidez * escala); C.agua.material.uniforms.time.value += dt * .22; quadro(); } else if (!pronto && (parado += dt) > .25) { simples = false; resolucao(nitidez); quadro(); pronto = true; }
 }
 listaLay(); vista('orb'); document.querySelector('[data-v=orb]').classList.add('on'); exibe(); refaz(); aplicaSol(false);
 setTimeout(() => { ult = performance.now(); requestAnimationFrame(t => { try { laco(t); } finally { $('carga').remove(); } }); }, 60); // dá tempo de o aviso aparecer antes da primeira imagem, que é a demorada
